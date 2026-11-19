@@ -25,6 +25,7 @@ Set `INSTALL_DIR=` to install somewhere else. You need x86-64 and g++ 11 or newe
 | ✅ | Microphone recording |
 | ⚠️ | System audio capture is limited. The macOS build uses Core Audio to hear the other side of a call. On Linux the app falls back to a browser style capture path. |
 | ❌ | Apple Calendar (EventKit). Google and Microsoft calendars still work, since those run on the server. |
+| ✅ | Floating meeting icon (the "nub"), including dragging it. Needs XWayland on Wayland sessions, see below. |
 | ❌ | Global hotkeys |
 | ❌ | Auto-update. Run the script again with a newer `.dmg`. |
 
@@ -46,6 +47,8 @@ Four of those six fail with errors that do not point at the real cause. `granola
 - **`could not read the .dmg` / the `.dmg` is only ~720 KB:** you downloaded the stub installer. Use the full `.dmg` link from step 1.
 - **Window shows "Something went wrong" on start:** the native SQLite module is missing a feature. Re-run the script, its smoke test checks `updateHook` and `tables_used()`. To see the real error, start `~/Applications/granola/granola.sh --enable-logging=stderr` from a terminal and look for `react-error` and the line before it.
 - **`updateHook patch does not apply`:** Granola moved to a different `better-sqlite3-multiple-ciphers` version. The patch in `patches/` needs a rebase onto that version.
+- **Granola crashes when you click the floating meeting icon (Wayland):** the bundled `electron-click-drag-plugin` makes raw Xlib calls. With a native Wayland window the handle is not an X11 window id, Xlib calls `exit()` and the whole app dies. The script wraps the plugin: it is only loaded when Electron runs with `--ozone-platform=x11`, otherwise a no-op takes its place.
+- **Floating icon cannot be dragged:** `granola.sh` starts Granola on X11 (XWayland on Wayland sessions) by default so dragging works. `GRANOLA_OZONE=wayland ~/Applications/granola/granola.sh` runs it natively instead, which is sharper with fractional scaling, but the icon then stays put. Re-run the script after updating an older install to get the new launcher.
 - **Granola starts a second time and nothing happens:** only one instance can run. Quit the old one first.
 
 ## Notes
