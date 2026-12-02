@@ -157,7 +157,8 @@ step "Rebuilding better-sqlite3-multiple-ciphers for Linux"
 # app.asar.unpacked (only binding.gyp was missing). Newer ones (7.749+) ship only
 # a macOS binary, so we build upstream from npm and apply
 # patches/better-sqlite3-updatehook.patch, which re-adds updateHook() on top of
-# sqlite3_update_hook() and a few V8 15 API fixes for Electron 45+.
+# sqlite3_update_hook() and enables SQLITE_ENABLE_BYTECODE_VTAB. The patch targets
+# v13.x, which uses Node-API (no more per-V8-version fixes needed).
 BS3="$INSTALL_DIR/resources/app.asar.unpacked/node_modules/better-sqlite3-multiple-ciphers"
 BS3_VER="$(node -p "require('$BS3/package.json').version")"
 PATCH="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/patches/better-sqlite3-updatehook.patch"
@@ -178,6 +179,14 @@ else
   ( cd "$WORK/bs3" && patch -p1 < "$PATCH" >/dev/null ) \
     || die "updateHook patch does not apply to v$BS3_VER; it needs updating"
 fi
+
+# v13+ is a Node-API addon: binding.gyp needs node-addon-api's headers, and it
+# skips compiling when it finds a bundled prebuild (which lacks updateHook).
+if grep -q node-addon-api "$WORK/bs3/binding.gyp"; then
+  ( cd "$WORK/bs3" && npm install --no-save --ignore-scripts --omit=dev --silent >/dev/null ) \
+    || die "could not install node-addon-api"
+fi
+rm -rf "$WORK/bs3/prebuilds"
 
 ( cd "$WORK/bs3" && CC="$CC" CXX="$CXX" npx --yes node-gyp rebuild --release \
     --runtime=electron --target="$EL_VER" --arch=x64 \
